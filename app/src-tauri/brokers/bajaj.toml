@@ -1,0 +1,74 @@
+id = "bajaj"
+name = "Bajaj Broking"
+kind = "browser"
+aliases = ["bajaj", "bajaj broking", "bajaj finserv", "bfsl"]
+
+# NEEDS A LIVE CHECK: element ids come from Bajaj's SSO page and its site.js
+# (sso.bajajbroking.in, 2026-11-30): mobile number, then a 4-digit MPIN.
+# A device Bajaj does not know may get a 4-digit SMS OTP instead, which
+# AutoLogin cannot fill; that run fails at the MPIN step without typing.
+
+[[fields]]
+key = "client_id"
+label = "Client ID"
+from_cirrus = true
+
+[[fields]]
+key = "api_key"
+label = "API Key"
+from_cirrus = true
+help = "From your own app on apitrading.bajajbroking.in. Set its redirect URL to https://app.cirrus.trade/add-broker-account/bajaj."
+
+[[fields]]
+key = "mobile_number"
+label = "Mobile number"
+secret = true
+pattern = "^[6-9][0-9]{9}$"
+placeholder = "10-digit number registered with Bajaj Broking"
+
+[[fields]]
+key = "mpin"
+label = "MPIN"
+secret = true
+pattern = "^[0-9]{4}$"
+
+[session]
+reset = "05:00"
+tz = "Asia/Kolkata"
+
+[[steps]]
+action = "goto"
+url = "https://bridgelink.bajajbroking.in/api/user/authorize?client_id={url:api_key}&redirect_uri={url:tenant.cirrus_app}%2Fadd-broker-account%2Fbajaj&redirect_url={url:tenant.cirrus_app}%2Fadd-broker-account%2Fbajaj&response_type=code&state={url:client_id}"
+
+[[steps]]
+action = "type"
+sel = ["#mobInput"]
+value = "{mobile_number}"
+timeout_ms = 20000
+
+[[steps]]
+action = "click"
+sel = ["#loginBtn"]
+
+[[steps]]
+action = "wait_for"
+sel = ["#mpinContBtn"]
+timeout_ms = 20000
+
+[[steps]]
+action = "type"
+sel = ["#otpVal"]
+value = "{mpin}"
+
+[[steps]]
+action = "click"
+sel = ["#mpinContBtn"]
+
+# Bajaj sends the browser to the app's redirect URL with ?code=.
+[callback]
+url_matches = "{tenant.callback_hosts}/add-broker-account/bajaj"
+endpoint = "/api/sessions/bajaj/callback"
+body = { client_id = "{client_id}", code = "{query.code}" }
+
+[failure]
+text_any = ["Invalid", "incorrect", "OTP LIMIT EXCEED", "Something Went Wrong", "invalid client"]
