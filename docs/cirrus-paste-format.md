@@ -112,8 +112,17 @@ opens
 autologin://run?d=<base64url (no padding) of the signed envelope text>
 ```
 
-The envelope is the same `{autologin, kid, payload, sig}` as above, signed with
-the same key. The payload is:
+The envelope is the same `{autologin, kid, payload, sig}` as above, with the
+same key and `kid`, but the signature is **domain-separated**: it covers the
+14 bytes `autologin-run\n` (ASCII `autologin-run` + LF `0x0A`) followed by the
+base64url `payload` string exactly as sent (not the decoded JSON):
+
+```python
+sig = b64url(key.sign(b"autologin-run\n" + payload.encode("ascii")))
+```
+
+Account copies keep signing `payload` alone. So a run link's signature never
+verifies as a copy, and a copy's never verifies as a run link. The payload is:
 
 ```json
 {
@@ -128,9 +137,11 @@ the same key. The payload is:
 
 How AutoLogin handles it (`app/src-tauri/src/run_link.rs`, `app/run_requests.rs`):
 
+- **Signature.** Verified over `autologin-run\n` + `payload` (see above).
 - **Kind.** A login link must say `"kind": "run"`. An account copy has no
   `kind`, and "Paste from Cirrus" / `autologin://import` refuse any payload
-  that has one, so neither can be replayed as the other.
+  that has one, so even apart from the signature prefix neither can be
+  replayed as the other.
 - **Time.** `exp - iat` must be at most 300 s. Allowed clock difference: 30 s.
 - **Single use.** Each `nonce` is accepted once; used nonces are kept (in
   memory and in the local database) for 10 minutes.

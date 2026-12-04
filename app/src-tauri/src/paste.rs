@@ -169,7 +169,7 @@ fn parse_with(
     let is_envelope = outer.get("payload").is_some();
     let (entries, issued_to) = match (is_envelope, outer) {
         (true, outer) => {
-            let payload = open_envelope(outer, trusted)?;
+            let payload = open_envelope(outer, trusted, IMPORT_CONTEXT)?;
             let signed: SignedPayload = serde_json::from_slice(&payload).map_err(|_| PasteError::NotJson)?;
             if signed.kind.is_some() {
                 return Err(PasteError::WrongKind);
@@ -206,9 +206,19 @@ fn parse_with(
     Ok(result)
 }
 
+/// Signature context of account copies: none, the signature covers the
+/// payload string alone (format v1).
+pub(crate) const IMPORT_CONTEXT: &[u8] = b"";
+
 /// Verify signed text (the envelope JSON) and return the decoded payload
-/// bytes. Shared with `autologin://run` links, which use the same envelope.
-pub(crate) fn verify_signed_text(text: &str, trusted: &[(&str, &str)]) -> Result<Vec<u8>, PasteError> {
+/// bytes. Shared with `autologin://run` links, which use the same envelope
+/// but sign `context + payload` so their signatures never verify as a copy's
+/// (domain separation).
+pub(crate) fn verify_signed_text(
+    text: &str,
+    trusted: &[(&str, &str)],
+    context: &[u8],
+) -> Result<Vec<u8>, PasteError> {
     let text = text.trim();
     if text.is_empty() {
         return Err(PasteError::Empty);
@@ -220,19 +230,20 @@ pub(crate) fn verify_signed_text(text: &str, trusted: &[(&str, &str)]) -> Result
     if outer.get("payload").is_none() {
         return Err(PasteError::Unsigned);
     }
-    open_envelope(outer, trusted)
+    open_envelope(outer, trusted, context)
 }
 
-fn open_envelope(outer: Value, trusted: &[(&str, &str)]) -> Result<Vec<u8>, PasteError> {
+fn open_envelope(outer: Value, trusted: &[(&str, &str)], context: &[u8]) -> Result<Vec<u8>, PasteError> {
     let envelope: Envelope = serde_json::from_value(outer).map_err(|_| PasteError::Unsigned)?;
     if envelope.autologin > FORMAT_VERSION {
         return Err(PasteError::UnsupportedVersion(envelope.autologin));
     }
-    verify(&envelope, trusted)
+    verify(&envelope, trusted, context)
 }
 
-/// Check the signature over the raw payload bytes and return them decoded.
-fn verify(envelope: &Envelope, trusted: &[(&str, &str)]) -> Result<Vec<u8>, PasteError> {
+/// Check the signature over `context` + the raw payload string bytes and
+/// return the payload decoded.
+fn verify(envelope: &Envelope, trusted: &[(&str, &str)], context: &[u8]) -> Result<Vec<u8>, PasteError> {
     let key_hex = trusted.iter().find(|(kid, _)| *kid == envelope.kid).map(|(_, key)| *key).ok_or(PasteError::UnknownKey)?;
     let key_bytes: [u8; 32] = hex::decode(key_hex)
         .ok()
@@ -244,7 +255,8 @@ fn verify(envelope: &Envelope, trusted: &[(&str, &str)]) -> Result<Vec<u8>, Past
         .ok()
         .and_then(|bytes| bytes.try_into().ok())
         .ok_or(PasteError::BadSignature)?;
-    key.verify_strict(envelope.payload.as_bytes(), &Signature::from_bytes(&sig_bytes))
+    let signed = [context, envelope.payload.as_bytes()].concat();
+    key.verify_strict(&signed, &Signature::from_bytes(&sig_bytes))
         .map_err(|_| PasteError::BadSignature)?;
     URL_SAFE_NO_PAD.decode(envelope.payload.trim_end_matches('=')).map_err(|_| PasteError::NotJson)
 }
@@ -336,10 +348,16 @@ pub(crate) mod testing {
         vec![(KID, Box::leak(public.into_boxed_str()))]
     }
 
-    /// Sign a payload object exactly as broker-auth-backend does.
+    /// Sign a payload object exactly as broker-auth-backend's export does.
     pub fn sign_payload(payload: &Value) -> String {
+        sign_payload_with_context(payload, b"")
+    }
+
+    /// Sign `context + base64url(payload)`, as the backend signs run links.
+    pub fn sign_payload_with_context(payload: &Value, context: &[u8]) -> String {
         let payload = URL_SAFE_NO_PAD.encode(payload.to_string());
-        let sig = URL_SAFE_NO_PAD.encode(signing_key().sign(payload.as_bytes()).to_bytes());
+        let signed = [context, payload.as_bytes()].concat();
+        let sig = URL_SAFE_NO_PAD.encode(signing_key().sign(&signed).to_bytes());
         serde_json::json!({ "autologin": 1, "kid": KID, "payload": payload, "sig": sig }).to_string()
     }
 }
@@ -505,9 +523,15 @@ mod tests {
     fn import_refuses_signed_text_of_another_kind() {
         let now = now_seconds();
         let accounts = serde_json::json!([{"broker": "pocketful", "client_id": "P1"}]);
-        let run = sign_payload(&serde_json::json!({
+        let run_payload = serde_json::json!({
             "kind": "run", "issued_to": "u", "iat": now, "exp": now + 300, "nonce": "n1", "accounts": accounts
-        }));
+        });
+        // A real run link is signed with the run context: its signature
+        // doesn't verify as an account copy at all.
+        let run = super::testing::sign_payload_with_context(&run_payload, crate::run_link::RUN_SIGNING_CONTEXT);
+        assert_eq!(parse_with_keys(&run, &bundle(), &trusted()), Err(PasteError::BadSignature));
+        // Even signed like a copy, a run payload is refused by its kind.
+        let run = sign_payload(&run_payload);
         assert_eq!(parse_with_keys(&run, &bundle(), &trusted()), Err(PasteError::WrongKind));
         // Any `kind` at all is refused: export payloads never carry one.
         let named = sign_payload(&serde_json::json!({

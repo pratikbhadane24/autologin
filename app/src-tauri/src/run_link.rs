@@ -20,6 +20,9 @@ use crate::paste::{self, PasteError};
 /// `kind` of a login link's payload. Account copies never carry a `kind`
 /// (and `paste::parse` refuses any payload that does).
 pub const RUN_KIND: &str = "run";
+/// Run links are signed over this prefix + the envelope's payload string, so
+/// a run signature can never verify as an account copy's (and vice versa).
+pub const RUN_SIGNING_CONTEXT: &[u8] = b"autologin-run\n";
 /// Tolerated clock difference between Cirrus and this computer.
 pub const CLOCK_SKEW_SECONDS: u64 = 30;
 /// Cirrus issues links valid for 5 minutes; anything longer is refused, so a
@@ -85,7 +88,7 @@ struct RunPayload {
 
 /// Verify the signed text of a login link at time `now` (Unix seconds).
 pub fn parse_run(text: &str, trusted: &[(&str, &str)], now: u64) -> Result<RunRequest, RunLinkError> {
-    let bytes = paste::verify_signed_text(text, trusted)?;
+    let bytes = paste::verify_signed_text(text, trusted, RUN_SIGNING_CONTEXT)?;
     let kind = serde_json::from_slice::<Value>(&bytes).map_err(|_| RunLinkError::Invalid)?;
     if kind.get("kind").and_then(Value::as_str) != Some(RUN_KIND) {
         return Err(RunLinkError::WrongKind);
@@ -245,7 +248,12 @@ impl RunLinkGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::paste::testing::{sign_payload, trusted};
+    use crate::paste::testing::{sign_payload, sign_payload_with_context, trusted};
+
+    /// Sign as the backend signs run links (with the run context).
+    fn sign_run(payload: &Value) -> String {
+        sign_payload_with_context(payload, RUN_SIGNING_CONTEXT)
+    }
     use serde_json::json;
 
     const NOW: u64 = 1_800_000_000;
@@ -262,7 +270,7 @@ mod tests {
         for (key, value) in overrides.as_object().unwrap() {
             payload[key] = value.clone();
         }
-        sign_payload(&payload)
+        sign_run(&payload)
     }
 
     fn parse_at(text: &str, now: u64) -> Result<RunRequest, RunLinkError> {
@@ -283,11 +291,28 @@ mod tests {
         assert_eq!(parse_at(&link(json!({"kind": "import"})), NOW), Err(RunLinkError::WrongKind));
         // An account copy (no kind, 15-minute expiry) is never a login link.
         let copy = json!({"issued_to": "u", "iat": NOW, "exp": NOW + 900, "accounts": []});
-        assert_eq!(parse_at(&sign_payload(&copy), NOW), Err(RunLinkError::WrongKind));
+        assert_eq!(parse_at(&sign_run(&copy), NOW), Err(RunLinkError::WrongKind));
         let mut no_kind = json!({"issued_to": "u", "iat": NOW, "exp": NOW + 300, "nonce": "n", "accounts": []});
-        assert_eq!(parse_at(&sign_payload(&no_kind), NOW), Err(RunLinkError::WrongKind));
+        assert_eq!(parse_at(&sign_run(&no_kind), NOW), Err(RunLinkError::WrongKind));
         no_kind["kind"] = json!(7);
-        assert_eq!(parse_at(&sign_payload(&no_kind), NOW), Err(RunLinkError::WrongKind));
+        assert_eq!(parse_at(&sign_run(&no_kind), NOW), Err(RunLinkError::WrongKind));
+    }
+
+    #[test]
+    fn export_signatures_never_verify_as_run_links() {
+        // A real export envelope (no prefix) fails run verification, and so
+        // does a run payload signed without the run context.
+        let copy = json!({"issued_to": "u", "iat": NOW, "exp": NOW + 900, "accounts": []});
+        assert_eq!(parse_at(&sign_payload(&copy), NOW), Err(RunLinkError::Envelope(PasteError::BadSignature)));
+        let run = json!({"kind": "run", "issued_to": "u", "iat": NOW, "exp": NOW + 300, "nonce": "n", "accounts": []});
+        assert_eq!(parse_at(&sign_payload(&run), NOW), Err(RunLinkError::Envelope(PasteError::BadSignature)));
+        assert!(parse_at(&sign_run(&run), NOW).is_ok());
+    }
+
+    #[test]
+    fn run_context_is_the_agreed_fourteen_bytes() {
+        assert_eq!(RUN_SIGNING_CONTEXT, b"autologin-run\x0a");
+        assert_eq!(RUN_SIGNING_CONTEXT.len(), 14);
     }
 
     #[test]
@@ -321,9 +346,9 @@ mod tests {
         assert_eq!(parse_at(&link(json!({"nonce": "  "})), NOW), Err(RunLinkError::Invalid));
         assert_eq!(parse_at(&link(json!({"nonce": "x".repeat(MAX_NONCE_CHARS + 1)})), NOW), Err(RunLinkError::Invalid));
         let mut payload: Value = json!({"kind": "run", "issued_to": "u", "iat": NOW, "exp": NOW + 300, "accounts": []});
-        assert_eq!(parse_at(&sign_payload(&payload), NOW), Err(RunLinkError::Invalid));
+        assert_eq!(parse_at(&sign_run(&payload), NOW), Err(RunLinkError::Invalid));
         payload["nonce"] = json!("ok");
-        assert!(parse_at(&sign_payload(&payload), NOW).is_ok());
+        assert!(parse_at(&sign_run(&payload), NOW).is_ok());
     }
 
     #[test]
