@@ -26,6 +26,9 @@ pub struct AppSettings {
     pub privacy_acknowledged: bool,
     /// Last version whose What's New the user saw.
     pub last_seen_version: Option<String>,
+    /// After every run, open `cirrus://accounts/refresh` if the Cirrus app
+    /// is installed, so it shows the new login state.
+    pub tell_cirrus: bool,
 }
 
 impl Default for AppSettings {
@@ -39,6 +42,7 @@ impl Default for AppSettings {
             auto_update: true,
             privacy_acknowledged: false,
             last_seen_version: None,
+            tell_cirrus: true,
         }
     }
 }
@@ -69,6 +73,7 @@ mod tests {
         let conn = crate::store::db::open_in_memory().unwrap();
         let defaults = load(&conn);
         assert!(!defaults.manual_headless && defaults.schedule.headless);
+        assert!(defaults.tell_cirrus, "telling Cirrus is on by default");
 
         let saved = save(&conn, &AppSettings { retries: 99, concurrency: 0, ..defaults }).unwrap();
         assert_eq!((saved.retries, saved.concurrency), (MAX_RETRIES, 1));

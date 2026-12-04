@@ -96,6 +96,8 @@ export interface AppSettings {
   auto_update: boolean;
   privacy_acknowledged: boolean;
   last_seen_version: string | null;
+  /** Open cirrus://accounts/refresh after each run when the Cirrus app is installed. */
+  tell_cirrus: boolean;
 }
 
 export interface SettingsView {

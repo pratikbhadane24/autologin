@@ -102,3 +102,53 @@ print(key.public_key().public_bytes(serialization.Encoding.Raw,
 Encrypting the paste would add nothing. AutoLogin is open source, so any key
 inside it is public, and the paste contains no secrets. The signature is what
 proves the data came from Cirrus.
+
+## Login links (`autologin://run`)
+
+Cirrus shows "Log in again" when a broker account is logged out. The button
+opens
+
+```
+autologin://run?d=<base64url (no padding) of the signed envelope text>
+```
+
+The envelope is the same `{autologin, kid, payload, sig}` as above, signed with
+the same key. The payload is:
+
+```json
+{
+  "kind": "run",
+  "issued_to": "cirrus_username",
+  "iat": 1791270000,
+  "exp": 1791270300,
+  "nonce": "<base64url, 128 random bits>",
+  "accounts": [{ "tenant": "cirrus", "broker": "zerodha", "client_id": "AB1234" }]
+}
+```
+
+How AutoLogin handles it (`app/src-tauri/src/run_link.rs`, `app/run_requests.rs`):
+
+- **Kind.** A login link must say `"kind": "run"`. An account copy has no
+  `kind`, and "Paste from Cirrus" / `autologin://import` refuse any payload
+  that has one, so neither can be replayed as the other.
+- **Time.** `exp - iat` must be at most 300 s. Allowed clock difference: 30 s.
+- **Single use.** Each `nonce` is accepted once; used nonces are kept (in
+  memory and in the local database) for 10 minutes.
+- **Matching.** Accounts are matched on `tenant` (default workspace when
+  omitted) + `broker` + `client_id` (case-insensitive). Accounts AutoLogin
+  doesn't hold are ignored; a link never adds or changes an account. If none
+  match, the notification says "None of these accounts are in AutoLogin."
+- **Running.** Matched accounts run in the background with the scheduled-run
+  browser setting, no confirmation. One run at a time ("AutoLogin is already
+  logging in."); the same set of accounts isn't run again from a link within
+  2 minutes. The usual result notification follows ("2 logged in, 1 failed: …").
+- No secrets in the payload. `issued_to` must be present.
+
+### Telling Cirrus a run finished
+
+After any run (scheduled, manual or link), AutoLogin opens
+`cirrus://accounts/refresh` if the setting "Tell Cirrus when logins finish" is
+on (default) **and** the OS has a `cirrus://` handler: macOS Launch Services
+(`LSCopyDefaultHandlerForURLScheme`), Windows registry
+(`HKCU\Software\Classes\cirrus` or `HKCR\cirrus` with a `URL Protocol`
+value). Linux and Android never open it. The link carries no data.

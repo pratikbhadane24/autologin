@@ -63,6 +63,8 @@ pub enum PasteError {
     BadSignature,
     #[error("This copy has expired. Copy the accounts from Cirrus again.")]
     Expired,
+    #[error("This is a Cirrus login link, not an account copy. Use the \"Copy for AutoLogin\" button in Cirrus.")]
+    WrongKind,
 }
 
 #[derive(Deserialize)]
@@ -112,6 +114,11 @@ pub struct PasteResult {
 /// Signed payload: who the copy is for, when it was made and when it expires.
 #[derive(Deserialize)]
 struct SignedPayload {
+    /// What the signed text is for. Account copies never carry it; any
+    /// payload that does (e.g. a `"run"` login link) is refused here, so other
+    /// signed text from Cirrus can never be imported as accounts.
+    #[serde(default)]
+    kind: Option<String>,
     issued_to: String,
     iat: u64,
     exp: u64,
@@ -121,7 +128,7 @@ struct SignedPayload {
 /// Tolerated clock difference between Cirrus and this computer.
 const CLOCK_SKEW_SECONDS: u64 = 5 * 60;
 
-fn now_seconds() -> u64 {
+pub(crate) fn now_seconds() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -162,12 +169,11 @@ fn parse_with(
     let is_envelope = outer.get("payload").is_some();
     let (entries, issued_to) = match (is_envelope, outer) {
         (true, outer) => {
-            let envelope: Envelope = serde_json::from_value(outer).map_err(|_| PasteError::Unsigned)?;
-            if envelope.autologin > FORMAT_VERSION {
-                return Err(PasteError::UnsupportedVersion(envelope.autologin));
-            }
-            let payload = verify(&envelope, trusted)?;
+            let payload = open_envelope(outer, trusted)?;
             let signed: SignedPayload = serde_json::from_slice(&payload).map_err(|_| PasteError::NotJson)?;
+            if signed.kind.is_some() {
+                return Err(PasteError::WrongKind);
+            }
             let now = now_seconds();
             if signed.exp + CLOCK_SKEW_SECONDS < now || signed.iat > now + CLOCK_SKEW_SECONDS {
                 return Err(PasteError::Expired);
@@ -198,6 +204,31 @@ fn parse_with(
         }
     }
     Ok(result)
+}
+
+/// Verify signed text (the envelope JSON) and return the decoded payload
+/// bytes. Shared with `autologin://run` links, which use the same envelope.
+pub(crate) fn verify_signed_text(text: &str, trusted: &[(&str, &str)]) -> Result<Vec<u8>, PasteError> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(PasteError::Empty);
+    }
+    if text.len() > MAX_PASTE_BYTES {
+        return Err(PasteError::TooLarge);
+    }
+    let outer: Value = serde_json::from_str(text).map_err(|_| PasteError::NotJson)?;
+    if outer.get("payload").is_none() {
+        return Err(PasteError::Unsigned);
+    }
+    open_envelope(outer, trusted)
+}
+
+fn open_envelope(outer: Value, trusted: &[(&str, &str)]) -> Result<Vec<u8>, PasteError> {
+    let envelope: Envelope = serde_json::from_value(outer).map_err(|_| PasteError::Unsigned)?;
+    if envelope.autologin > FORMAT_VERSION {
+        return Err(PasteError::UnsupportedVersion(envelope.autologin));
+    }
+    verify(&envelope, trusted)
 }
 
 /// Check the signature over the raw payload bytes and return them decoded.
@@ -286,12 +317,37 @@ fn scalar_text(value: &Value) -> Option<String> {
     }
 }
 
+/// Signing helpers for tests here and in `run_link`, with a fixed test key.
+#[cfg(test)]
+pub(crate) mod testing {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    use ed25519_dalek::{Signer, SigningKey};
+    use serde_json::Value;
+
+    pub const KID: &str = "test-1";
+
+    pub fn signing_key() -> SigningKey {
+        SigningKey::from_bytes(&[7u8; 32])
+    }
+
+    pub fn trusted() -> Vec<(&'static str, &'static str)> {
+        let public = hex::encode(signing_key().verifying_key().to_bytes());
+        vec![(KID, Box::leak(public.into_boxed_str()))]
+    }
+
+    /// Sign a payload object exactly as broker-auth-backend does.
+    pub fn sign_payload(payload: &Value) -> String {
+        let payload = URL_SAFE_NO_PAD.encode(payload.to_string());
+        let sig = URL_SAFE_NO_PAD.encode(signing_key().sign(payload.as_bytes()).to_bytes());
+        serde_json::json!({ "autologin": 1, "kid": KID, "payload": payload, "sig": sig }).to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::testing::{sign_payload, trusted};
     use super::*;
-    use ed25519_dalek::{Signer, SigningKey};
-
-    const KID: &str = "test-1";
 
     #[test]
     fn trusted_keys_are_valid_and_uniquely_named() {
@@ -310,22 +366,6 @@ mod tests {
 
     fn bundle() -> ManifestBundle {
         ManifestBundle::bundled().unwrap()
-    }
-
-    fn signing_key() -> SigningKey {
-        SigningKey::from_bytes(&[7u8; 32])
-    }
-
-    fn trusted() -> Vec<(&'static str, &'static str)> {
-        let public = hex::encode(signing_key().verifying_key().to_bytes());
-        vec![(KID, Box::leak(public.into_boxed_str()))]
-    }
-
-    /// Sign a payload object exactly as broker-auth-backend does.
-    fn sign_payload(payload: &Value) -> String {
-        let payload = URL_SAFE_NO_PAD.encode(payload.to_string());
-        let sig = URL_SAFE_NO_PAD.encode(signing_key().sign(payload.as_bytes()).to_bytes());
-        serde_json::json!({ "autologin": 1, "kid": KID, "payload": payload, "sig": sig }).to_string()
     }
 
     /// Wrap account JSON (one object or a list) the way the Cirrus backend will.
@@ -459,6 +499,21 @@ mod tests {
             "issued_to": "u", "iat": now + 7_200, "exp": now + 8_100, "accounts": account
         }));
         assert_eq!(parse_with_keys(&future, &bundle(), &trusted()), Err(PasteError::Expired));
+    }
+
+    #[test]
+    fn import_refuses_signed_text_of_another_kind() {
+        let now = now_seconds();
+        let accounts = serde_json::json!([{"broker": "pocketful", "client_id": "P1"}]);
+        let run = sign_payload(&serde_json::json!({
+            "kind": "run", "issued_to": "u", "iat": now, "exp": now + 300, "nonce": "n1", "accounts": accounts
+        }));
+        assert_eq!(parse_with_keys(&run, &bundle(), &trusted()), Err(PasteError::WrongKind));
+        // Any `kind` at all is refused: export payloads never carry one.
+        let named = sign_payload(&serde_json::json!({
+            "kind": "import", "issued_to": "u", "iat": now, "exp": now + 900, "accounts": accounts
+        }));
+        assert_eq!(parse_with_keys(&named, &bundle(), &trusted()), Err(PasteError::WrongKind));
     }
 
     #[test]

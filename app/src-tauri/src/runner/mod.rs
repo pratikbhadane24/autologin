@@ -34,6 +34,8 @@ pub enum Trigger {
     Manual,
     Scheduled,
     Retry,
+    /// An `autologin://run` link from Cirrus ("Log in again").
+    Link,
 }
 
 impl Trigger {
@@ -42,6 +44,9 @@ impl Trigger {
             Self::Manual => "manual",
             Self::Scheduled => "scheduled",
             Self::Retry => "retry",
+            // The runs table only allows manual/scheduled/retry; a link is a
+            // user-requested run.
+            Self::Link => "manual",
         }
     }
 }

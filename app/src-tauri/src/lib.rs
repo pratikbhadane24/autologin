@@ -6,6 +6,7 @@ pub mod datetime;
 pub mod logging;
 pub mod migrate_v1;
 pub mod paste;
+pub mod run_link;
 pub mod runner;
 pub mod scheduler;
 pub mod session;
@@ -92,7 +93,13 @@ fn platform_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
     let builder = if app::dev::options().data_dir.is_some() {
         builder
     } else {
-        builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| app::show_main_window(app)))
+        builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // `autologin://run` links log in quietly in the background; the
+            // deep-link handler shows the window for every other link.
+            if !args.iter().any(|arg| arg.starts_with("autologin://")) {
+                app::show_main_window(app);
+            }
+        }))
     };
     builder
         .plugin(tauri_plugin_updater::Builder::new().build())

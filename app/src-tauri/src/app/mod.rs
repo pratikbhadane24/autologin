@@ -1,5 +1,6 @@
 //! Desktop app wiring: startup, state, commands, tray and scheduler.
 
+pub mod cirrus_refresh;
 pub mod commands;
 pub mod deep_link;
 pub mod dev;
@@ -7,6 +8,7 @@ pub mod manifest_service;
 #[cfg(mobile)]
 pub mod phone_schedule;
 pub mod run_control;
+pub mod run_requests;
 pub mod schedule_service;
 pub mod settings;
 pub mod state;
@@ -85,6 +87,7 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         active_run: Mutex::new(None),
         migration: Mutex::new(migration),
         pending_import: Mutex::new(None),
+        run_links: Mutex::new(Default::default()),
         schedule_changed: Notify::new(),
         app_version: version,
     });

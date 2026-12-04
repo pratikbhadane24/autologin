@@ -82,6 +82,7 @@ pub fn start(app: &AppHandle, selection: &Selection, trigger: Trigger, headless:
             *active = None;
         }
         notify(&app, trigger, &summary);
+        super::cirrus_refresh::after_run(&app);
         if super::dev::options().run_all_then_quit {
             tracing::warn!(?summary, "development run finished; quitting");
             app.exit(0);

@@ -43,6 +43,11 @@ keep it updated and locked, as you would for your banking apps.
 | Cirrus (broker-auth-api.cirrus.trade, app.cirrus.trade) | To link the resulting broker session to your Cirrus account | The one-time authorization code the broker returns after login, never your password, PIN or TOTP secret |
 | Cirrus, for Dhan only (broker-auth-api.cirrus.trade) | Dhan logins start from a single-use consent that Cirrus requests from Dhan | Your Dhan client ID only |
 | GitHub (github.com/pratikbhadane24/autologin) | To check for app updates and broker-flow fixes | Nothing personal, only a version check |
+| The Cirrus app on this computer, if installed (`cirrus://accounts/refresh`) | After a run, so Cirrus refreshes its account list. Turn off in Settings ("Tell Cirrus when logins finish") | Nothing: the link has no data in it, and it is opened on this device, not sent over the network |
+
+"Log in again" links from Cirrus (`autologin://run`) carry only broker names,
+client IDs and a signature, never secrets. AutoLogin uses them to choose which
+of your saved accounts to log in; it never adds or changes an account from one.
 
 **Not supported yet: Kotak Neo and Firstock.** Their logins run on Cirrus's
 server, so your PIN or password and a one-time TOTP code would pass through
