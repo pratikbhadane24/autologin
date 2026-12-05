@@ -136,7 +136,7 @@ export function AccountDrawer({ catalog, account, onClose, onSaved }: Props) {
           {!editing && (
             <div className="field">
               <label htmlFor="broker">Broker</label>
-              <select id="broker" className="input" value={brokerId} onChange={(e) => {
+              <select id="broker" className="input" value={brokerId} aria-describedby={broker?.help ? "broker-hint" : undefined} onChange={(e) => {
                 setBrokerId(e.target.value);
                 setValues({});
                 setFromCirrus(new Set());
@@ -147,6 +147,7 @@ export function AccountDrawer({ catalog, account, onClose, onSaved }: Props) {
                   </option>
                 ))}
               </select>
+              {broker?.help && <span className="hint" id="broker-hint">{broker.help}</span>}
             </div>
           )}
 
