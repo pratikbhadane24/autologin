@@ -37,6 +37,23 @@ login page, the fix ships as a signed broker update without a new app release.
 - Automatic retry, plus a screenshot of the page when a login fails
 - Automatic updates with a "What's New" summary
 - Upgrades from AutoLogin 1.x with no setup: accounts are imported on first launch
+- "Log in again" from Cirrus: logs in just those saved accounts in the background
+
+## Links from Cirrus
+
+Cirrus opens AutoLogin with `autologin://` links (desktop):
+
+| Link | What AutoLogin does |
+|---|---|
+| `autologin://open` | Brings the window to the front |
+| `autologin://import?d=…` | Opens the add-accounts screen with a signed "Copy for AutoLogin"; you confirm before anything is saved |
+| `autologin://run?d=…` | "Log in again": logs in the named accounts you already saved here, in the background, then shows the usual result notification. It never adds an account |
+
+After any run, AutoLogin opens `cirrus://accounts/refresh` so the Cirrus app
+shows the new login state. It does this only if the Cirrus app is installed
+(macOS and Windows), and you can turn it off in Settings ("Tell Cirrus when
+logins finish"). The link format is in
+[docs/cirrus-paste-format.md](docs/cirrus-paste-format.md#login-links-autologinrun).
 
 ## Download
 

@@ -10,6 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::broker::registry::ManifestBundle;
 use crate::migrate_v1::MigrationOutcome;
+use crate::run_link::RunLinkGuard;
 use crate::runner::RunnerDeps;
 use crate::store::secrets::SecretStore;
 
@@ -26,6 +27,8 @@ pub struct AppState {
     pub migration: Mutex<Option<MigrationOutcome>>,
     /// Accounts received through an `autologin://import` link, waiting for the UI.
     pub pending_import: Mutex<Option<String>>,
+    /// Used nonces and cooldowns of `autologin://run` links.
+    pub run_links: Mutex<RunLinkGuard>,
     /// Wakes the scheduler when the user changes the schedule.
     pub schedule_changed: Notify,
     pub app_version: String,

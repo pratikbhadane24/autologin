@@ -166,6 +166,16 @@ export function SettingsView({ view, info, onSaved, onAccountsChanged, onShowPri
           />
           Show the browser when I log in manually
         </label>
+        {!IS_MOBILE && (
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={settings.tell_cirrus}
+              onChange={(e) => update((s) => ({ ...s, tell_cirrus: e.target.checked }))}
+            />
+            Tell Cirrus when logins finish (refreshes your accounts in the Cirrus app, if it's installed)
+          </label>
+        )}
         <div className="field narrow">
           <label htmlFor="retries">Extra attempts when a broker page doesn't load</label>
           <select
