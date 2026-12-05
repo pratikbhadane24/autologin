@@ -96,12 +96,16 @@ mod os {
     /// A URL scheme is registered when its class key has a `URL Protocol` value.
     pub fn has_handler(scheme: &str) -> bool {
         let user = format!("Software\\Classes\\{scheme}");
-        [(HKEY_CURRENT_USER, user.as_str()), (HKEY_CLASSES_ROOT, scheme)].into_iter().any(|(root, path)| {
-            RegKey::predef(root)
+        for (root, path) in [(HKEY_CURRENT_USER, user.as_str()), (HKEY_CLASSES_ROOT, scheme)] {
+            let registered = RegKey::predef(root)
                 .open_subkey(path)
                 .and_then(|key| key.get_raw_value("URL Protocol"))
-                .is_ok()
-        })
+                .is_ok();
+            if registered {
+                return true;
+            }
+        }
+        false
     }
 }
 
