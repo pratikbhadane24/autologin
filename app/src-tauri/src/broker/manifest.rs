@@ -192,6 +192,10 @@ pub struct BrokerManifest {
     pub kind: BrokerKind,
     #[serde(default)]
     pub availability: Availability,
+    /// The login page may stop for a person (e.g. a human check), so its runs
+    /// always open a visible browser window, even when set to run hidden.
+    #[serde(default)]
+    pub show_browser: bool,
     /// Names accepted for this broker in CSV imports and v1 data.
     #[serde(default)]
     pub aliases: Vec<String>,
@@ -522,6 +526,14 @@ text = "Account Saved!"
 
     fn angel() -> BrokerManifest {
         BrokerManifest::from_toml("angel_one", &ANGEL.replace("^{tenant}", "^https://cirrus")).unwrap()
+    }
+
+    #[test]
+    fn show_browser_defaults_off_and_fyers_turns_it_on() {
+        assert!(!angel().show_browser);
+        let fyers = BrokerManifest::from_toml("fyers", include_str!("../../brokers/fyers.toml")).unwrap();
+        assert!(fyers.show_browser);
+        assert_eq!(fyers.availability, Availability::Ready);
     }
 
     #[test]

@@ -155,6 +155,20 @@ async fn skips_accounts_that_cannot_run_with_reasons() {
     assert_eq!(reasons[2], "account not found");
 }
 
+#[test]
+fn browser_shows_when_a_broker_needs_a_person() {
+    let dir = tempfile::tempdir().unwrap();
+    let deps = deps(ManifestBundle::bundled().unwrap(), dir.path());
+    let fyers = add(&deps, "fyers", &[("client_id", "XA1"), ("api_key", "XB1-100"), ("mpin", "1234"), ("totp_key", TOTP)]);
+    let pocketful = add(&deps, "pocketful", &[("client_id", "P1")]);
+    let accounts = |ids: &[i64]| -> Vec<Account> { ids.iter().map(|id| deps.with_accounts(|a| a.get(*id)).unwrap()).collect() };
+
+    assert!(launch_headless(&deps, &accounts(&[pocketful]), &options()));
+    assert!(!launch_headless(&deps, &accounts(&[pocketful, fyers]), &options()));
+    let visible = RunOptions::new(Trigger::Manual, false);
+    assert!(!launch_headless(&deps, &accounts(&[pocketful]), &visible));
+}
+
 #[tokio::test]
 async fn motilal_account_without_api_secret_needs_setup() {
     let dir = tempfile::tempdir().unwrap();

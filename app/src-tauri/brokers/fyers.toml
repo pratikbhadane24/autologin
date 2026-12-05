@@ -1,12 +1,13 @@
 id = "fyers"
 name = "Fyers"
 kind = "browser"
-# Fyers' login page asks for a human verification (captcha) that AutoLogin
-# must not solve or evade, so daily logins can't run unattended. Kept off
-# until Fyers offers an unattended login for API apps; the flow below works
-# up to that check (verified 2026-10-08).
-availability = "coming_soon"
+# Fyers' login page may ask for a human verification (Cloudflare Turnstile)
+# that AutoLogin must not solve or evade. So Fyers runs always open a visible
+# browser window: the check usually passes by itself, and when it doesn't,
+# the user clicks it and the login carries on.
+show_browser = true
 aliases = ["fyers"]
+help = "Fyers logins open a browser window. Fyers may ask you to tick a human check there; AutoLogin waits for you and does the rest."
 
 # Each user logs in through their own Fyers API app (myapi.fyers.in). Its App
 # ID opens Fyers' login page; its secret stays on Cirrus.
@@ -50,7 +51,8 @@ url = "https://api-t1.fyers.in/api/v3/generate-authcode?client_id={url:api_key}&
 # found by class; only visible elements match.
 #
 # Fyers' page loads a Cloudflare Turnstile check. Usually it passes by itself;
-# now and then it may need a manual click in the browser window.
+# now and then it may need a manual click in the browser window, so the step
+# after the Client ID waits long enough for a person to do it.
 
 # The page opens on mobile-number login; switch to Client ID.
 [[steps]]
@@ -72,7 +74,7 @@ sel = ["#clientIdSubmit"]
 action = "fill_split"
 sel = ["input.otp-field"]
 value = "{totp}"
-timeout_ms = 20000
+timeout_ms = 120000
 
 # The page may confirm the TOTP by itself once all six digits are in.
 [[steps]]

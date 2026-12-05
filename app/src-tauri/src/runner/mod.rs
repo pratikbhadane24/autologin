@@ -202,8 +202,17 @@ async fn launch_if_needed(deps: &RunnerDeps, accounts: &[Account], options: &Run
     if !needs_browser {
         return None;
     }
-    let launch = LaunchOptions { headless: options.headless, executable: options.chrome_executable.clone() };
+    let launch = LaunchOptions { headless: launch_headless(deps, accounts, options), executable: options.chrome_executable.clone() };
     Some(BrowserSession::launch(&launch).await.map_err(|e| e.to_string()))
+}
+
+/// Hidden as configured, unless a broker in the run needs a person to see its page.
+fn launch_headless(deps: &RunnerDeps, accounts: &[Account], options: &RunOptions) -> bool {
+    let needs_window = accounts.iter().filter_map(|a| deps.bundle.get(&a.broker_id)).any(|m| m.show_browser);
+    if needs_window && options.headless {
+        tracing::info!("showing the browser: a broker in this run may need a person to finish its login");
+    }
+    options.headless && !needs_window
 }
 
 async fn run_account<E>(
