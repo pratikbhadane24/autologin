@@ -42,6 +42,7 @@ expired pastes.
 | Fyers | `client_id` (Fyers ID), `api_key` (the user's Fyers App ID, e.g. `XB12345-100`) |
 | Tradejini | `client_id` (User ID), `api_key` (the user's Tradejini API key) |
 | AliceBlue | `client_id` (User ID), `api_key` (the App Code of the user's AliceBlue API app) |
+| XTS brokers (`xts_jainam`, `xts_iifl`, …) | `client_id` only. The broker id is `xts_` + the venue name without its `XTS` ending, lower case (`JainamXTS` → `xts_jainam`) |
 
 **Do not include** `api_secret`, passwords, PINs, TOTP secrets or access
 tokens. AutoLogin discards them even if present, but they should never reach

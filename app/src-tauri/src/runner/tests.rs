@@ -84,6 +84,27 @@ async fn http_broker_logs_in_and_hands_token_to_cirrus() {
 }
 
 #[tokio::test]
+async fn xts_account_logs_in_with_one_request_to_cirrus() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/sessions/xts/refresh"))
+        .and(wiremock::matchers::body_json(json!({ "client_id": "JN1", "broker": "JainamXTS" })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "success": true, "message": "Account saved" })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let dir = tempfile::tempdir().unwrap();
+    let deps = deps(bundle_for(&server.uri()), dir.path());
+    let id = add(&deps, "xts_jainam", &[("client_id", "JN1")]);
+    let (_events, emit) = collect_events();
+
+    let summary = run(&deps, &[id], &options(), &CancellationToken::new(), emit).await;
+
+    assert_eq!((summary.succeeded, summary.failed), (1, 0));
+    assert_eq!(deps.with_accounts(|a| a.get(id)).unwrap().status, LoginStatus::LoggedIn);
+}
+
+#[tokio::test]
 async fn broker_rejection_is_never_retried() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))

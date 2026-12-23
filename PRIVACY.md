@@ -42,6 +42,7 @@ keep it updated and locked, as you would for your banking apps.
 | Your broker's official login page or API (e.g. kite.zerodha.com, auth.dhan.co) | To log in | Your credentials and a one-time TOTP code, exactly as if you typed them |
 | Cirrus (broker-auth-api.cirrus.trade, app.cirrus.trade) | To link the resulting broker session to your Cirrus account | The one-time authorization code the broker returns after login, never your password, PIN or TOTP secret |
 | Cirrus, for Dhan only (broker-auth-api.cirrus.trade) | Dhan logins start from a single-use consent that Cirrus requests from Dhan | Your Dhan client ID only |
+| Cirrus, for XTS brokers only (broker-auth-api.cirrus.trade) | XTS brokers have no login page: Cirrus logs in with the API key you saved on Cirrus | Your client ID and the broker's name only. AutoLogin holds no password, PIN, TOTP secret or API key for these accounts |
 | GitHub (github.com/pratikbhadane24/autologin) | To check for app updates and broker-flow fixes | Nothing personal, only a version check |
 | The Cirrus app on this computer, if installed (`cirrus://accounts/refresh`) | After a run, so Cirrus refreshes its account list. Turn off in Settings ("Tell Cirrus when logins finish") | Nothing: the link has no data in it, and it is opened on this device, not sent over the network |
 

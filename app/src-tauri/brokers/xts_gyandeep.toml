@@ -1,0 +1,23 @@
+id = "xts_gyandeep"
+name = "Gyandeep XTS"
+kind = "http"
+flow = "cirrus"
+aliases = ["GyandeepXTS"]
+help = "No password or TOTP needed. Cirrus logs in with the API key saved on your Cirrus account. Add this account on Cirrus and log in to it there once first."
+
+[[fields]]
+key = "client_id"
+label = "Client ID"
+from_cirrus = true
+pattern = "^[^\\s]{1,64}$"
+
+[session]
+reset = "05:00"
+tz = "Asia/Kolkata"
+
+# XTS has no login page: Cirrus logs in with the API key and secret it already
+# holds (the same request as the Manager's Login button). `broker` is the
+# venue name broker-auth-backend knows this broker by.
+[callback]
+endpoint = "/api/sessions/xts/refresh"
+body = { client_id = "{client_id}", broker = "GyandeepXTS" }
