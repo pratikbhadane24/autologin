@@ -213,6 +213,34 @@ mod tests {
         assert_eq!(resolve("unknown broker"), None);
     }
 
+    /// Every XTS broker is one click: Cirrus logs in with the API key it
+    /// already holds, so AutoLogin only names the account. Nothing secret is
+    /// asked for or sent, and the body names the broker the way
+    /// broker-auth-backend does ("JainamXTS").
+    #[test]
+    fn xts_brokers_ask_only_for_a_client_id_and_let_cirrus_log_in() {
+        let bundle = ManifestBundle::bundled().unwrap();
+        let xts: Vec<_> = bundle.brokers.values().filter(|m| m.id.starts_with("xts_")).collect();
+        assert_eq!(xts.len(), 36);
+        for manifest in xts {
+            let id = &manifest.id;
+            assert_eq!(manifest.flow.as_deref(), Some("cirrus"), "{id}");
+            let keys: Vec<_> = manifest.fields.iter().map(|f| f.key.as_str()).collect();
+            assert_eq!(keys, ["client_id"], "{id}");
+            assert!(manifest.fields[0].from_cirrus && !manifest.fields[0].secret, "{id}");
+            let callback = manifest.callback.as_ref().unwrap();
+            assert_eq!(callback.endpoint, "/api/sessions/xts/refresh", "{id}");
+            assert_eq!(callback.body["client_id"], "{client_id}", "{id}");
+            let venue = &callback.body["broker"];
+            assert_eq!(format!("xts_{}", venue.trim_end_matches("XTS").to_lowercase()), *id);
+            assert_eq!(bundle.resolve_alias(venue).map(|m| &m.id), Some(id));
+        }
+        assert_eq!(bundle.resolve_alias("JainamXTS").map(|m| m.name.as_str()), Some("Jainam XTS"));
+        // The plain broker names still mean the brokers' own login.
+        assert_eq!(bundle.resolve_alias("Motilal Oswal").map(|m| m.id.as_str()), Some("motilal"));
+        assert_eq!(bundle.resolve_alias("5paisa").map(|m| m.id.as_str()), Some("fivepaisa"));
+    }
+
     const INDEX: &str = "schema_version = 1\nmanifest_version = 1\ndefault_tenant = \"cirrus\"\n[tenants.cirrus]\ncirrus_base = \"https://c\"\n";
     const MINIMAL: &str = r#"
 id = "demo"

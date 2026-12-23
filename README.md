@@ -22,6 +22,7 @@ day. AutoLogin does not ask you to sign in to Cirrus.
 | Fyers (opens a browser window; Fyers may ask you to tick a human check) | Next release |
 | Angel One (with your own SmartAPI app), Nubra, Kotak Neo | v2.1 |
 | ProfitMart (with your own ProfitMax API app) | Broker update |
+| XTS brokers: Jainam, IIFL, Bigul, Indiabulls, 5paisa XTS, Motilal Oswal XTS and 30 more (client ID only, nothing else to enter) | Broker update |
 | Nuvama, Sharekhan, Jainam Lite, Firstock | Coming later |
 | Groww | Planned |
 
