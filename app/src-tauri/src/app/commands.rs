@@ -1,18 +1,18 @@
 //! Tauri commands: the only entry points the UI can call.
 
-use std::path::{Path, PathBuf};
-
 use serde::{Deserialize, Serialize};
 #[cfg(desktop)]
 use tauri::Manager;
 use tauri::{AppHandle, State};
 #[cfg(desktop)]
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_fs::FilePath;
 use tauri_plugin_opener::OpenerExt;
 
 use super::run_control::{self, Selection};
 use super::settings::{self, AppSettings};
 use super::state::AppState;
+use super::user_files;
 use super::views::{self, AccountView, Catalog};
 use crate::migrate_v1::MigrationOutcome;
 use crate::paste::{self, PasteResult};
@@ -24,8 +24,6 @@ use crate::store::backup::{self, FileKind};
 use crate::store::transfer::{self, ImportReport};
 use crate::store::validate::{Completeness, FieldErrors};
 
-/// Largest file accepted for import (backups are a few KB per account).
-const MAX_IMPORT_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_LOG_LINES: usize = 2_000;
 /// How the account tag is named when a paste has a different one.
 const TAG_LABEL: &str = "Account Tag";
@@ -262,8 +260,14 @@ pub enum ExportFormat {
     Csv,
 }
 
-#[tauri::command]
-pub fn export_accounts(state: State<'_, AppState>, path: PathBuf, format: ExportFormat, password: Option<String>) -> CmdResult<usize> {
+#[tauri::command(async)]
+pub fn export_accounts(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: FilePath,
+    format: ExportFormat,
+    password: Option<String>,
+) -> CmdResult<usize> {
     let data = with_accounts(&state, |a| transfer::collect_backup(a, &state.app_version))?;
     let count = data.accounts.len();
     let text = match format {
@@ -274,45 +278,31 @@ pub fn export_accounts(state: State<'_, AppState>, path: PathBuf, format: Export
         ExportFormat::Plain => backup::export_plain(&data),
         ExportFormat::Csv => backup::export_csv(&data.accounts),
     };
-    write_private(&path, &text).map_err(|e| CommandError::msg(format!("Could not save the file: {e}")))?;
+    user_files::write_private(&app, &path, &text).map_err(|e| CommandError::msg(format!("Could not save the file: {e}")))?;
     tracing::info!(count, ?format, "accounts exported");
     Ok(count)
 }
 
-/// Write a file readable only by the current user where the OS supports it.
-fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
-    std::fs::write(path, text)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
-    }
-    Ok(())
-}
-
-fn read_import(path: &Path) -> CmdResult<String> {
-    let size = std::fs::metadata(path).map_err(|e| CommandError::msg(format!("Could not open the file: {e}")))?.len();
-    if size > MAX_IMPORT_BYTES {
-        return Err(CommandError::msg("This file is too large to be an AutoLogin backup."));
-    }
-    std::fs::read_to_string(path).map_err(|e| CommandError::msg(format!("Could not read the file: {e}")))
-}
-
 /// Read a selected text file so the UI can route a saved Cirrus account copy
 /// through the same signed confirmation flow as clipboard paste.
-#[tauri::command]
-pub fn read_import_text(path: PathBuf) -> CmdResult<String> {
-    read_import(&path)
+#[tauri::command(async)]
+pub fn read_import_text(app: AppHandle, path: FilePath) -> CmdResult<String> {
+    Ok(user_files::read_import(&app, &path)?)
 }
 
-#[tauri::command]
-pub fn inspect_import(path: PathBuf) -> CmdResult<FileKind> {
-    backup::detect(&read_import(&path)?).map_err(|e| CommandError::msg(e.to_string()))
+#[tauri::command(async)]
+pub fn inspect_import(app: AppHandle, path: FilePath) -> CmdResult<FileKind> {
+    backup::detect(&user_files::read_import(&app, &path)?).map_err(|e| CommandError::msg(e.to_string()))
 }
 
-#[tauri::command]
-pub fn import_accounts(state: State<'_, AppState>, path: PathBuf, password: Option<String>) -> CmdResult<ImportReport> {
-    let text = read_import(&path)?;
+#[tauri::command(async)]
+pub fn import_accounts(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: FilePath,
+    password: Option<String>,
+) -> CmdResult<ImportReport> {
+    let text = user_files::read_import(&app, &path)?;
     let bundle = &state.bundle();
     let (entries, mut problems) = match backup::detect(&text).map_err(|e| CommandError::msg(e.to_string()))? {
         FileKind::Csv => transfer::parse_csv(&text, bundle).map_err(|e| CommandError::msg(e.to_string()))?,

@@ -16,6 +16,7 @@ pub mod state;
 pub mod tray;
 #[cfg(desktop)]
 pub mod update_service;
+pub mod user_files;
 pub mod views;
 
 use std::sync::{Arc, Mutex};
