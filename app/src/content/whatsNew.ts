@@ -9,6 +9,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "2.3.1",
+    highlights: [
+      "On Android, importing accounts from a file and exporting a backup now work with the phone's file picker.",
+    ],
+  },
+  {
     version: "2.3.0",
     highlights: [
       "Fyers is here. Its logins open a browser window: if Fyers asks you to tick a human check, tick it and AutoLogin does the rest.",
