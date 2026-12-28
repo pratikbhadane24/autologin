@@ -107,8 +107,8 @@ fn platform_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
 }
 
-/// On phones: the WebView broker logins run in, and the daily-login alarms.
+/// On phones: the WebView broker logins run in, the daily-login alarms and app updates.
 #[cfg(mobile)]
 fn platform_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-    builder.plugin(browser::mobile::init()).plugin(app::phone_schedule::init())
+    builder.plugin(browser::mobile::init()).plugin(app::phone_schedule::init()).plugin(app::phone_update::init())
 }

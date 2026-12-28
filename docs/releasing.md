@@ -123,7 +123,7 @@ Create it once with `scripts/signing-keys.sh android`. It writes `.secrets/andro
 
 To build a signed APK locally, set `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`, then run `pnpm tauri android build --apk` in `app/`. Without them the release APK is unsigned and can't be installed.
 
-Android has no self-updater: users install a new APK from the GitHub release over the old one, and their accounts stay.
+Android phones update themselves from 2.4.0 on (`app/src-tauri/src/app/phone_update.rs`, `AppUpdates.kt`). They read the version from `latest.json` on the latest published release and download `AutoLogin_<version>_android.apk` from it, so keep that asset name. Android accepts the APK only if it is signed with the same key. The user allows "Install unknown apps" for AutoLogin once; Android 12 and later then update without a tap. Versions before 2.4.0 have no updater: users install the newer APK over the old one, and their accounts stay.
 
 ## Broker-only fix (no app release)
 

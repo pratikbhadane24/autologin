@@ -1,6 +1,6 @@
 [package]
 name = "autologin"
-version = "2.3.1"
+version = "2.4.0"
 description = "AutoLogin - automated broker logins for Cirrus"
 authors = ["Pratik Bhadane"]
 edition = "2021"
@@ -44,7 +44,7 @@ getrandom = "0.2"
 csv = "1"
 zeroize = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "io-util"] }
 url = "2"
 futures = "0.3"
 arc-swap = "1"

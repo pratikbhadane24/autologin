@@ -1,9 +1,7 @@
 //! Tauri commands: the only entry points the UI can call.
 
 use serde::{Deserialize, Serialize};
-#[cfg(desktop)]
-use tauri::Manager;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 #[cfg(desktop)]
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_fs::FilePath;
@@ -12,6 +10,7 @@ use tauri_plugin_opener::OpenerExt;
 use super::run_control::{self, Selection};
 use super::settings::{self, AppSettings};
 use super::state::AppState;
+use super::update_info::UpdateStatus;
 use super::user_files;
 use super::views::{self, AccountView, Catalog};
 use crate::migrate_v1::MigrationOutcome;
@@ -229,7 +228,10 @@ pub fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: AppSe
         }
     }
     #[cfg(mobile)]
-    let _ = (&app, &saved);
+    {
+        let _ = &app;
+        super::phone_update::on_settings_saved(saved.auto_update);
+    }
     state.schedule_changed.notify_one();
     get_settings_view(state)
 }
@@ -384,19 +386,15 @@ pub fn open_folder(app: AppHandle, state: State<'_, AppState>, folder: Folder) -
 
 /// "Check for updates" button: installs right away if one is found.
 #[tauri::command]
-#[cfg(desktop)]
-pub async fn check_for_update(app: AppHandle) -> CmdResult<super::update_service::UpdateStatus> {
+pub async fn check_for_update(app: AppHandle) -> CmdResult<UpdateStatus> {
     if app.state::<AppState>().is_running() {
         return Err(CommandError::msg("Wait for the current login run to finish, then check again."));
     }
-    super::update_service::check(&app, true).await.map_err(CommandError::msg)
-}
-
-/// Mobile apps are updated by installing the newer APK / from the store.
-#[tauri::command]
-#[cfg(mobile)]
-pub async fn check_for_update(_app: AppHandle) -> CmdResult<()> {
-    Err(CommandError::msg("Get the latest version from the AutoLogin download page."))
+    #[cfg(desktop)]
+    let result = super::update_service::check(&app, true).await;
+    #[cfg(mobile)]
+    let result = super::phone_update::install_now(&app).await;
+    result.map_err(CommandError::msg)
 }
 
 #[tauri::command]
@@ -418,7 +416,7 @@ pub async fn phone_schedule_status() -> CmdResult<()> {
 }
 
 /// Phones: open the system screen for one permission ("notifications",
-/// "exactAlarms", "overlay" or "battery").
+/// "exactAlarms", "overlay", "battery" or "installUpdates").
 #[tauri::command]
 #[cfg(mobile)]
 pub async fn open_phone_setting(which: String) -> CmdResult<()> {

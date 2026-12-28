@@ -205,3 +205,11 @@ jobs:
           export AR_aarch64_linux_android="$tc/llvm-ar"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$tc/aarch64-linux-android24-clang"
           cargo clippy --target aarch64-linux-android --all-targets -- -D warnings
+
+      # Clippy doesn't see the Kotlin side; building the APK compiles it.
+      - name: Build debug APK (Kotlin and manifest)
+        working-directory: app
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64" NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          pnpm tauri android build --debug --apk --target aarch64

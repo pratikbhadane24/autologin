@@ -254,7 +254,7 @@ function UpdateBanner({ status, onInstall }: { status: UpdateStatus; onInstall: 
   if (status.state === "downloading") {
     return (
       <div className="banner banner-info" role="status">
-        <p>Updating AutoLogin{status.percent !== null ? ` (${status.percent}%)` : ""}. It will restart by itself.</p>
+        <p>Updating AutoLogin{status.percent !== null ? ` (${status.percent}%)` : ""}. {IS_MOBILE ? "It closes to install; open it again afterwards." : "It will restart by itself."}</p>
       </div>
     );
   }
@@ -269,7 +269,9 @@ function UpdateBanner({ status, onInstall }: { status: UpdateStatus; onInstall: 
   return (
     <div className="banner banner-info" role="status">
       <p>
-        AutoLogin {status.version} is ready. It installs automatically when no login is running, or you can install it now.
+        {IS_MOBILE
+          ? `AutoLogin ${status.version} is available.`
+          : `AutoLogin ${status.version} is ready. It installs automatically when no login is running, or you can install it now.`}
       </p>
       <button className="button" onClick={onInstall}>
         Install now
