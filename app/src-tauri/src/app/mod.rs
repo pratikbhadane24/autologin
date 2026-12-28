@@ -7,6 +7,8 @@ pub mod dev;
 pub mod manifest_service;
 #[cfg(mobile)]
 pub mod phone_schedule;
+#[cfg(mobile)]
+pub mod phone_update;
 pub mod run_control;
 pub mod run_requests;
 pub mod schedule_service;
@@ -14,6 +16,7 @@ pub mod settings;
 pub mod state;
 #[cfg(desktop)]
 pub mod tray;
+pub mod update_info;
 #[cfg(desktop)]
 pub mod update_service;
 pub mod user_files;
@@ -109,7 +112,10 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(desktop)]
     schedule_service::spawn(app.handle().clone());
     #[cfg(mobile)]
-    phone_schedule::spawn(app.handle().clone());
+    {
+        phone_schedule::spawn(app.handle().clone());
+        phone_update::spawn(app.handle().clone());
+    }
     manifest_service::spawn(app.handle().clone());
     if dev.run_all_then_quit {
         let handle = app.handle().clone();

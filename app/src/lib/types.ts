@@ -77,15 +77,19 @@ export interface Schedule {
   phone_automatic: boolean;
 }
 
-/** Phones: what automatic daily login still needs. */
+/** Phones: what automatic daily login and app updates still need. */
 export interface PhoneStatus {
   notifications: boolean;
   exact_alarms: boolean;
   overlay: boolean;
   battery_unrestricted: boolean;
+  /** The user lets AutoLogin install its own updates. */
+  install_updates: boolean;
+  /** Android 12+: updates can install without a tap. */
+  silent_updates: boolean;
 }
 
-export type PhoneSetting = "notifications" | "exactAlarms" | "overlay" | "battery";
+export type PhoneSetting = "notifications" | "exactAlarms" | "overlay" | "battery" | "installUpdates";
 
 export interface AppSettings {
   manual_headless: boolean;

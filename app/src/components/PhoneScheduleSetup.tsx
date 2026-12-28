@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { usePhoneStatus } from "../lib/usePhoneStatus";
 import type { PhoneSetting, PhoneStatus, Schedule } from "../lib/types";
 import "./PhoneScheduleSetup.css";
 
@@ -47,19 +47,7 @@ const AUTOMATIC_NEEDS: Need[] = [
 
 /** Phone-only part of Daily login: how the run starts, and its permissions. */
 export function PhoneScheduleSetup({ schedule, onChange }: Props) {
-  const [status, setStatus] = useState<PhoneStatus | null>(null);
-
-  const refresh = useCallback(() => {
-    api.phoneScheduleStatus().then(setStatus, () => setStatus(null));
-  }, []);
-
-  useEffect(() => {
-    refresh();
-    // Permissions are granted in system screens; re-check on the way back.
-    const onVisible = () => document.visibilityState === "visible" && refresh();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [refresh]);
+  const [status, refresh] = usePhoneStatus();
 
   const needs = schedule.phone_automatic ? AUTOMATIC_NEEDS : [NOTIFICATIONS];
   const missing = status ? needs.filter((need) => !status[need.key]) : [];

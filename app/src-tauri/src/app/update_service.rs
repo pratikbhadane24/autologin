@@ -1,4 +1,4 @@
-//! App self-updates from GitHub releases (Tauri updater, signature-checked).
+//! Desktop app self-updates from GitHub releases (Tauri updater, signature-checked).
 //!
 //! Updates install automatically unless the user turned that off, but never
 //! during a login run or shortly before the scheduled login: an update
@@ -7,27 +7,17 @@
 use std::time::Duration;
 
 use chrono::Utc;
-use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::UpdaterExt;
 
 use super::settings;
 use super::state::AppState;
+use super::update_info::{UpdateStatus, UPDATE_EVENT};
 
-pub const UPDATE_EVENT: &str = "update-status";
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(20);
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 /// Don't restart for an update this close to the scheduled login.
 const QUIET_BEFORE_SCHEDULE_MINUTES: i64 = 30;
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(tag = "state", rename_all = "snake_case")]
-pub enum UpdateStatus {
-    UpToDate,
-    Available { version: String, notes: Option<String> },
-    Downloading { percent: Option<u8> },
-    Failed { message: String },
-}
 
 /// Whether the build carries an updater public key (set before releasing).
 fn updater_configured(app: &AppHandle) -> bool {

@@ -3,6 +3,7 @@ import { BulkAddDialog } from "../components/BulkAddDialog";
 import { ExportDialog } from "../components/ExportDialog";
 import { ImportDialog } from "../components/ImportDialog";
 import { PhoneScheduleSetup } from "../components/PhoneScheduleSetup";
+import { PhoneUpdateSetup } from "../components/PhoneUpdateSetup";
 import { api } from "../lib/api";
 import { DEVICE, IS_MOBILE } from "../lib/platform";
 import type { AppInfo, AppSettings, Catalog, CommandError, PasteResult, SettingsView as View, Weekday } from "../lib/types";
@@ -227,24 +228,25 @@ export function SettingsView({ view, info, onSaved, onAccountsChanged, onShowPri
         </div>
       </section>
 
-      {!IS_MOBILE && (
-        <section className="settings-section">
-          <h2>Updates</h2>
-          <label className="toggle-row">
-            <input
-              type="checkbox"
-              checked={settings.auto_update}
-              onChange={(e) => update((s) => ({ ...s, auto_update: e.target.checked }))}
-            />
-            Install updates automatically (never during a login or in the 30 minutes before your daily login)
-          </label>
-          <div className="button-row">
-            <button className="button" disabled={checking} onClick={checkUpdates}>
-              {checking ? "Checking…" : "Check for updates"}
-            </button>
-          </div>
-        </section>
-      )}
+      <section className="settings-section">
+        <h2>Updates</h2>
+        <label className="toggle-row">
+          <input
+            type="checkbox"
+            checked={settings.auto_update}
+            onChange={(e) => update((s) => ({ ...s, auto_update: e.target.checked }))}
+          />
+          {IS_MOBILE
+            ? "Install updates automatically (downloads on Wi-Fi, installs while you're not using the phone)"
+            : "Install updates automatically (never during a login or in the 30 minutes before your daily login)"}
+        </label>
+        {IS_MOBILE && <PhoneUpdateSetup automatic={settings.auto_update} />}
+        <div className="button-row">
+          <button className="button" disabled={checking} onClick={checkUpdates}>
+            {checking ? "Checking…" : "Check for updates"}
+          </button>
+        </div>
+      </section>
 
       <section className="settings-section">
         <h2>About</h2>

@@ -98,6 +98,12 @@ object LoginAlarms {
     return true
   }
 
+  /** A daily login is due soon, or was due just now. */
+  fun isRunNear(context: Context, withinMs: Long): Boolean {
+    val now = System.currentTimeMillis()
+    return times(context).any { it - now in -withinMs..withinMs }
+  }
+
   fun canScheduleExact(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
       context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()

@@ -49,7 +49,7 @@ struct Value<T> {
     value: T,
 }
 
-/// What automatic mode still needs; shown as a checklist in Settings.
+/// What automatic mode and app updates still need; shown in Settings.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all(deserialize = "camelCase"))]
 pub struct PhoneStatus {
@@ -57,6 +57,10 @@ pub struct PhoneStatus {
     pub exact_alarms: bool,
     pub overlay: bool,
     pub battery_unrestricted: bool,
+    /// The user lets AutoLogin install its own updates.
+    pub install_updates: bool,
+    /// This Android version can update an app without a tap (12 and later).
+    pub silent_updates: bool,
 }
 
 pub async fn status() -> Result<PhoneStatus, String> {

@@ -43,7 +43,7 @@ class LoginSchedulePlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve(JSObject().put("value", LoginAlarms.takePendingRun(activity)))
   }
 
-  /** What the automatic mode still needs, for the setup checklist. */
+  /** What automatic mode and app updates still need, for the setup checklists. */
   @Command
   fun status(invoke: Invoke) {
     val power = activity.getSystemService(PowerManager::class.java)
@@ -53,6 +53,8 @@ class LoginSchedulePlugin(private val activity: Activity) : Plugin(activity) {
         .put("exactAlarms", LoginAlarms.canScheduleExact(activity))
         .put("overlay", Settings.canDrawOverlays(activity))
         .put("batteryUnrestricted", power.isIgnoringBatteryOptimizations(activity.packageName))
+        .put("installUpdates", AppUpdates.allowed(activity))
+        .put("silentUpdates", AppUpdates.canBeSilent())
     )
   }
 
@@ -78,6 +80,7 @@ class LoginSchedulePlugin(private val activity: Activity) : Plugin(activity) {
       "exactAlarms" -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app)
       "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app)
       "battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+      "installUpdates" -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, app)
       else -> return invoke.reject("unknown setting: ${args.which}")
     }
     try {

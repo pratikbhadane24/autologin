@@ -9,6 +9,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.0",
+    highlights: [
+      "On Android, AutoLogin now updates itself. Allow it once under Settings → Updates; on Android 12 and later, updates then install while you're not using the phone.",
+    ],
+  },
+  {
     version: "2.3.1",
     highlights: [
       "On Android, importing accounts from a file and exporting a backup now work with the phone's file picker.",
