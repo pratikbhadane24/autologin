@@ -21,6 +21,11 @@ function isCirrusEnvelope(text: string): boolean {
   }
 }
 
+/** Android gives a content:// address that has no readable file name in it. */
+function pickedFileLabel(path: string): string {
+  return path.startsWith("content://") ? "File selected" : (path.split(/[\\/]/).pop() ?? path);
+}
+
 export function ImportDialog({ onClose, onImported, onCirrusPaste }: Props) {
   const [path, setPath] = useState<string | null>(null);
   const [kind, setKind] = useState<FileKind | null>(null);
@@ -107,7 +112,7 @@ export function ImportDialog({ onClose, onImported, onCirrusPaste }: Props) {
         <button className="button" onClick={chooseFile}>
           {path ? "Choose a different file" : "Choose file"}
         </button>
-        {path && <p className="muted">{path.split(/[\\/]/).pop()}</p>}
+        {path && <p className="muted">{pickedFileLabel(path)}</p>}
       </div>
       {kind === "encrypted" && (
         <div className="field">
